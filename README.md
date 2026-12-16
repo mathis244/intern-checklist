@@ -2,6 +2,8 @@
 
 Checklist website to track the status of each company I apply to for internships.
 
+**Live site: https://mathis244.github.io/intern-checklist/**
+
 It lists every company at the [CPCU Job Fair 2026](https://www.jobthai.com/th/campaign/cpcu-job-fair-2026) on JobThai and how each one takes applications:
 
 - **JobThai Apply Now**: the apply button on the JobThai post
