@@ -141,6 +141,12 @@ $("file").onchange = async e => {
   e.target.value = "";
 };
 
+// Seed statuses recorded in the repo; anything already set in this browser wins.
+fetch("data/progress.json").then(r => r.ok ? r.json() : {}).catch(() => ({})).then(seed => {
+  for (const [id, p] of Object.entries(seed)) if (!progress[id]) progress[id] = p;
+  save(); render();
+});
+
 fetch("data/companies.json").then(r => r.json()).then(d => {
   // companies with internship posts first
   companies = d.companies.sort((a, b) => b.intern.length - a.intern.length || a.name.localeCompare(b.name, "th"));
