@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Intern checklist · CPCU Job Fair 2026</title>
+<style>
+  :root { --fg:#1d1d1f; --muted:#5f6368; --line:#e3e3e6; --bg:#fafafa; --accent:#1a5fb4; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui, "Segoe UI", "Noto Sans Thai", sans-serif; color:var(--fg); background:var(--bg); }
+  main { max-width:1100px; margin:0 auto; padding:24px 16px 64px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 20px; }
+  .stats { display:flex; flex-wrap:wrap; gap:8px 20px; margin-bottom:16px; }
+  .stats b { font-size:18px; }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+  input, select, button, textarea { font:inherit; padding:6px 10px; border:1px solid #c4c4c8; border-radius:6px; background:#fff; }
+  input[type=search] { flex:1 1 220px; }
+  button { cursor:pointer; }
+  table { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line); }
+  th, td { text-align:left; vertical-align:top; padding:10px; border-bottom:1px solid var(--line); }
+  th { font-size:13px; color:var(--muted); font-weight:600; }
+  .name a { color:var(--fg); font-weight:600; text-decoration:none; }
+  .name a:hover { text-decoration:underline; }
+  .meta { color:var(--muted); font-size:13px; }
+  .tag { display:inline-block; font-size:12px; padding:1px 8px; border-radius:10px; margin:0 4px 4px 0; border:1px solid; }
+  .jobthai { color:#0b6e3b; border-color:#9fd3b5; background:#eef8f2; }
+  .web { color:#1a5fb4; border-color:#a9c4ea; background:#eef4fc; }
+  .email { color:#8a4b00; border-color:#e6c08f; background:#fdf5ea; }
+  .walkin { color:#5b3a8c; border-color:#c8b4e6; background:#f5f0fc; }
+  .links a { display:block; color:var(--accent); font-size:13px; word-break:break-all; }
+  details { font-size:13px; color:var(--muted); }
+  details pre { white-space:pre-wrap; font:inherit; margin:4px 0 0; }
+  .intern { font-size:13px; margin-top:4px; }
+  .intern a { color:var(--accent); }
+  textarea { width:100%; min-height:34px; resize:vertical; font-size:13px; }
+  tr[data-status=applied] { background:#f3f8ff; }
+  tr[data-status=interview] { background:#fffbea; }
+  tr[data-status=offer] { background:#effaf3; }
+  tr[data-status=rejected], tr[data-status=skip] { opacity:.55; }
+  @media (max-width:760px) { thead { display:none; } tr, td { display:block; } td { border:0; padding:6px 10px; } tr { border-bottom:1px solid var(--line); padding:6px 0; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Internship checklist</h1>
+  <p class="sub">Every company at the <a href="https://www.jobthai.com/th/campaign/cpcu-job-fair-2026">CPCU Job Fair 2026</a> on JobThai, with how each one takes applications. <span id="scraped"></span></p>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="controls">
+    <input type="search" id="q" placeholder="Search company…" aria-label="Search company">
+    <select id="fm" aria-label="Filter by apply method">
+      <option value="">Any apply method</option>
+      <option value="jobthai">JobThai Apply Now</option>
+      <option value="web">Company website / form</option>
+      <option value="email">Email</option>
+      <option value="walkin">Walk-in</option>
+    </select>
+    <select id="fs" aria-label="Filter by status"></select>
+    <label><input type="checkbox" id="fi"> Has internship posts</label>
+    <button id="exp">Export progress</button>
+    <button id="imp">Import progress</button>
+    <input type="file" id="file" accept="application/json" hidden>
+  </div>
+
+  <table>
+    <thead><tr><th>Company</th><th>How to apply</th><th>Links</th><th style="width:150px">Status</th><th style="width:210px">Notes</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</main>
+<script>
+const STATUSES = { todo:"To apply", applied:"Applied", interview:"Interview", offer:"Offer", rejected:"Rejected", skip:"Not interested" };
+const METHOD = { jobthai:"JobThai Apply Now", web:"Company website / form", email:"Email", walkin:"Walk-in" };
+const KEY = "intern-checklist-v1";
+let progress = JSON.parse(localStorage.getItem(KEY) || "{}");
+let companies = [];
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+const href = u => /^https?:\/\//.test(u) ? u : "https://" + u;
+const save = () => localStorage.setItem(KEY, JSON.stringify(progress));
+const st = id => (progress[id] || {}).status || "todo";
+
+$("fs").innerHTML = '<option value="">Any status</option>' + Object.entries(STATUSES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+
+function render() {
+  const q = $("q").value.trim().toLowerCase(), fm = $("fm").value, fs = $("fs").value, fi = $("fi").checked;
+  const list = companies.filter(c =>
+    (!q || c.name.toLowerCase().includes(q)) && (!fm || c.methods.includes(fm)) &&
+    (!fs || st(c.id) === fs) && (!fi || c.intern.length));
+  $("rows").innerHTML = list.map(c => {
+    const p = progress[c.id] || {};
+    const jt = `https://www.jobthai.com/th/company/${c.id}`;
+    return `<tr data-id="${c.id}" data-status="${st(c.id)}">
+      <td class="name"><a href="${jt}" target="_blank" rel="noopener">${esc(c.name)}</a>
+        <div class="meta">${c.jobs} open post${c.jobs === 1 ? "" : "s"} on JobThai</div>
+        ${c.intern.length ? `<div class="intern">Internships: ${c.intern.map(j => `<a href="https://www.jobthai.com/th/job/${j.id}" target="_blank" rel="noopener">${esc(j.title)}</a>`).join(" · ")}</div>` : ""}</td>
+      <td>${c.methods.map(m => `<span class="tag ${m}">${METHOD[m]}</span>`).join("") || '<span class="meta">No open post</span>'}
+        ${c.how ? `<details><summary>Company's own instructions</summary><pre>${esc(c.how)}</pre></details>` : ""}</td>
+      <td class="links">
+        ${c.url ? `<a href="${esc(href(c.url))}" target="_blank" rel="noopener">Apply link</a>` : ""}
+        ${c.email ? `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ""}
+        ${c.site ? `<a href="${esc(href(c.site))}" target="_blank" rel="noopener">Website</a>` : ""}</td>
+      <td><select data-f="status" aria-label="Status for ${esc(c.name)}">${Object.entries(STATUSES).map(([k, v]) => `<option value="${k}"${k === st(c.id) ? " selected" : ""}>${v}</option>`).join("")}</select>
+        ${p.date ? `<div class="meta">since ${esc(p.date)}</div>` : ""}</td>
+      <td><textarea data-f="note" aria-label="Notes for ${esc(c.name)}" placeholder="Position, deadline…">${esc(p.note)}</textarea></td>
+    </tr>`;
+  }).join("") || '<tr><td colspan="5" class="meta">No companies match.</td></tr>';
+
+  const count = k => companies.filter(c => st(c.id) === k).length;
+  $("stats").innerHTML = `<span><b>${companies.length}</b> companies</span>` +
+    ["applied", "interview", "offer", "rejected"].map(k => `<span><b>${count(k)}</b> ${STATUSES[k].toLowerCase()}</span>`).join("") +
+    `<span><b>${list.length}</b> shown</span>`;
+}
+
+$("rows").addEventListener("change", e => {
+  const tr = e.target.closest("tr"), f = e.target.dataset.f;
+  if (!tr || !f) return;
+  const p = progress[tr.dataset.id] ||= {};
+  p[f] = e.target.value;
+  if (f === "status") p.date = new Date().toISOString().slice(0, 10);
+  save();
+  if (f === "status") render();
+});
+["q", "fm", "fs", "fi"].forEach(id => $(id).addEventListener("input", render));
+
+$("exp").onclick = () => {
+  const a = Object.assign(document.createElement("a"), {
+    href: URL.createObjectURL(new Blob([JSON.stringify(progress, null, 1)], { type: "application/json" })),
+    download: "intern-progress.json" });
+  a.click();
+};
+$("imp").onclick = () => $("file").click();
+$("file").onchange = async e => {
+  try {
+    const data = JSON.parse(await e.target.files[0].text());
+    if (typeof data !== "object" || Array.isArray(data)) throw 0;
+    progress = data; save(); render();
+  } catch { alert("That file is not a progress export."); }
+  e.target.value = "";
+};
+
+fetch("data/companies.json").then(r => r.json()).then(d => {
+  // companies with internship posts first
+  companies = d.companies.sort((a, b) => b.intern.length - a.intern.length || a.name.localeCompare(b.name, "th"));
+  $("scraped").textContent = `Apply methods read from each company's JobThai posts on ${d.scraped}.`;
+  render();
+}).catch(() => { $("rows").innerHTML = '<tr><td colspan="5">Could not load data/companies.json.</td></tr>'; });
+</script>
+</body>
+</html>
