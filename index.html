@@ -119,6 +119,7 @@ $("rows").addEventListener("change", e => {
   if (!tr || !f) return;
   const p = progress[tr.dataset.id] ||= {};
   p[f] = e.target.value;
+  delete p.seeded;
   if (f === "status") p.date = new Date().toISOString().slice(0, 10);
   save();
   if (f === "status") render();
@@ -143,7 +144,8 @@ $("file").onchange = async e => {
 
 // Seed statuses recorded in the repo; anything already set in this browser wins.
 fetch("data/progress.json").then(r => r.ok ? r.json() : {}).catch(() => ({})).then(seed => {
-  for (const [id, p] of Object.entries(seed)) if (!progress[id]) progress[id] = p;
+  // seeded entries keep following the repo until edited here
+  for (const [id, p] of Object.entries(seed)) if (!progress[id] || progress[id].seeded) progress[id] = { ...p, seeded: true };
   save(); render();
 });
 
